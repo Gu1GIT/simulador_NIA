@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Simulador NIA: Inteligência e Sensibilidade (Corrigido)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 10px; font-size: 11px; }
+    .container { max-width: 1650px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+    .grid { display: grid; grid-template-columns: 400px 1fr; gap: 20px; }
+    h2, h3 { color: #1a73e8; border-bottom: 2px solid #e8f0fe; padding-bottom: 5px; margin: 0 0 10px 0; }
+    .input-group { margin-bottom: 8px; }
+    label { display: block; font-weight: 600; font-size: 0.7rem; color: #555; }
+    input, select { width: 100%; padding: 4px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+    .scroll-table { height: 350px; overflow-y: auto; border: 1px solid #ddd; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { border: 1px solid #ddd; padding: 6px; text-align: center; overflow: hidden; }
+    th { background: #1a73e8; color: white; position: sticky; top: 0; z-index: 10; font-size: 0.65rem; }
+    .btn-calc { width: 100%; padding: 12px; background: #27ae60; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+    .btn-replicate { background: #1a73e8; color: white; border: none; border-radius: 3px; cursor: pointer; padding: 2px 5px; font-size: 10px; }
+    .cards-container { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+    .card { flex: 1; min-width: 180px; padding: 12px; border-radius: 8px; text-align: center; border: 1px solid #ddd; }
+    .card-tatico { background: #e8f0fe; border-color: #d0e1fd; }
+    .card-selic { background: #f8f9fa; border-color: #ccc; }
+    .card-ntnb { background: #f1f8e9; border-color: #dcedc8; }
+    .val-bruto { font-size: 1.1rem; font-weight: bold; color: #1a73e8; display: block; }
+    .val-info { font-size: 0.8rem; font-weight: 600; color: #2c3e50; display: block; margin-bottom: 2px; }
+    .chart-wrapper { background: #fff; padding: 15px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 15px; height: 300px; }
+    .rent-tag { display: block; font-size: 0.6rem; color: #27ae60; font-weight: bold; }
+    .cagr-tag { display: block; font-size: 0.6rem; color: #666; font-style: italic; }
+    .total-tag { display: block; font-size: 0.6rem; color: #1a73e8; font-weight: bold; margin-top: 1px; }
+    .redutor-group { background: #fff3cd; padding: 8px; border-radius: 8px; margin-bottom: 10px; }
+    .weight-error { color: #d32f2f; font-size: 0.65rem; font-weight: bold; margin-top: 2px; display: none; }
+    .sens-section { margin-top: 30px; padding: 25px; background: #fff; border-radius: 12px; border: 1px solid #ddd; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .sens-header-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+    .legenda-sens { background: #f8f9fa; padding: 10px 15px; border-radius: 6px; border: 1px solid #e0e0e0; font-size: 11px; }
+    .legenda-item { display: inline-block; margin-right: 15px; }
+    .legenda-sigla { font-weight: bold; color: #1a73e8; }
+    .heatmap-td { font-size: 11px; font-weight: bold; line-height: 1.4; padding: 12px 5px; min-width: 120px; }
+    .val-sens-tatico { display: block; color: #000; font-size: 11px; }
+    .val-sens-bench { display: block; color: #555; font-size: 10px; font-weight: normal; margin-bottom: 4px; }
+    .val-sens-diff { display: inline-block; font-size: 13px; margin-top: 5px; padding-top: 3px; border-top: 1px solid rgba(0,0,0,0.15); width: 100%; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h2>Simulador NIA: Performance Tática, Aportes e Sensibilidade</h2>
+  <div class="grid">
+    <div>
+      <h3>Configuração</h3>
+      <div style="display:flex; gap:5px">
+        <div class="input-group"><label>Aporte Inicial (R$)</label><input type="number" id="aporte" value="500000"></div>
+        <div class="input-group"><label>Ano Zero</label><input type="number" id="anoZero" value="2026"></div>
+      </div>
+      <div class="input-group"><label>Anos a Simular</label>
+        <select id="anosSimular">
+          <option value="5">5 Anos</option><option value="10">10 Anos</option>
+          <option value="15">15 Anos</option><option value="20" selected>20 Anos</option>
+        </select>
+      </div>
+      <div class="redutor-group"><label>Eficiência Selic (%)</label><input type="number" id="eficienciaSelic" value="100"></div>
+
+      <div style="background:#f1f8e9; padding:8px; border-radius:8px; margin-bottom:8px;">
+        <label><b>IPCA+ 2040</b> (% Port / Taxa / Venda)</label>
+        <div style="display:flex; gap:2px">
+          <input type="number" id="p40" value="15" oninput="ajustarPesos('p40')">
+          <input type="number" id="txIn40" value="7.28" step="0.01">
+          <input type="number" id="anoG40" value="0">
+          <input type="number" id="txAlvo40" value="4.50" step="0.01">
+        </div>
+      </div>
+
+      <div style="background:#e3f2fd; padding:8px; border-radius:8px; margin-bottom:8px;">
+        <label><b>IPCA+ 2050</b> (% Port / Taxa / Venda)</label>
+        <div style="display:flex; gap:2px">
+          <input type="number" id="p50" value="15" oninput="ajustarPesos('p50')">
+          <input type="number" id="txIn50" value="6.91" step="0.01">
+          <input type="number" id="anoG50" value="5">
+          <input type="number" id="txAlvo50" value="4.00" step="0.01">
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>% Tesouro Selic (Resíduo)</label>
+        <input type="number" id="pS" value="70">
+        <div id="weightMsg" class="weight-error"></div>
+      </div>
+
+      <button class="btn-calc" onclick="executar()">Simular Tudo</button>
+
+      <div class="scroll-table" style="height: 180px;">
+        <table>
+          <thead><tr><th width="30">Ano</th><th>Selic%</th><th>IPCA%</th><th>Aporte R$</th><th width="30"></th></tr></thead>
+          <tbody id="macroBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <div class="cards-container">
+        <div class="card card-tatico">
+          <h4>ESTRATÉGIA TÁTICA</h4>
+          <span id="brutoT" class="val-bruto">-</span>
+          <span id="liqT" class="val-info">-</span>
+          <div id="cagrFinalT" style="font-size: 0.7rem; color: #27ae60; font-weight: bold;"></div>
+        </div>
+        <div class="card card-ntnb">
+          <h4>NTN-B 2040</h4>
+          <span id="ini40" style="font-size: 0.65rem; color: #666; display:block;">Início: -</span>
+          <span id="rent40Tot" class="val-bruto">-</span>
+          <span id="liq40" class="val-info">-</span>
+          <span id="cagr40" class="cagr-tag" style="font-weight:bold">-</span>
+          <div id="anos40" style="font-size: 0.6rem; color: #555;"></div>
+        </div>
+        <div class="card card-ntnb" style="background: #e3f2fd; border-color: #bbdefb;">
+          <h4>NTN-B 2050</h4>
+          <span id="ini50" style="font-size: 0.65rem; color: #666; display:block;">Início: -</span>
+          <span id="rent50Tot" class="val-bruto">-</span>
+          <span id="liq50" class="val-info">-</span>
+          <span id="cagr50" class="cagr-tag" style="font-weight:bold">-</span>
+          <div id="anos50" style="font-size: 0.6rem; color: #555;"></div>
+        </div>
+        <div class="card card-selic">
+          <h4>BENCHMARK</h4>
+          <span id="brutoS" class="val-bruto">-</span>
+          <div id="cagrFinalS" style="font-size: 0.7rem; font-weight: bold;"></div>
+        </div>
+      </div>
+
+      <div class="chart-wrapper"><canvas id="stackedChart"></canvas></div>
+
+      <div class="scroll-table" style="height: 380px;">
+        <table>
+          <thead>
+          <tr>
+            <th width="50">Ano</th>
+            <th>Saldo Caixa</th>
+            <th>IPCA+ 2040</th>
+            <th>IPCA+ 2050</th>
+            <th style="background:#1a73e8; color:white;">TOTAL TÁTICO</th>
+            <th style="background:#5f6368; color:white;">BENCHMARK</th>
+          </tr>
+          </thead>
+          <tbody id="evoBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="sens-section">
+    <div class="sens-header-container">
+      <h3>Matriz de Sensibilidade: Comparativo de Patrimônio Final</h3>
+      <div class="legenda-sens">
+        <div class="legenda-item"><span class="legenda-sigla">T:</span> Estratégia Tática</div>
+        <div class="legenda-item"><span class="legenda-sigla">B:</span> Benchmark (Selic × Eficiência)</div>
+      </div>
+    </div>
+    <table id="sensTable">
+      <thead id="sensHead"></thead>
+      <tbody id="sensBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let myChart = null;
+const dur40Base = 11.5; const dur50Base = 15.0;
+const macroDados = [{s:12.5,i:4.26},{s:12.5,i:4.4},{s:10.25,i:4.1},{s:10.25,i:3.81},{s:10.25,i:3.72},{s:9.0,i:3.58},{s:8,i:3.47},{s:8,i:3.47},{s:8,i:3.36},{s:8,i:3.36}];
+
+// Função de Ajuste Automático
+function ajustarPesos(origem) {
+  const p40 = parseFloat(document.getElementById('p40').value) || 0;
+  const p50 = parseFloat(document.getElementById('p50').value) || 0;
+  const novoSelic = 100 - (p40 + p50);
+  document.getElementById('pS').value = novoSelic >= 0 ? novoSelic : 0;
+  const errorDiv = document.getElementById('weightMsg');
+  if (novoSelic < 0) {
+    errorDiv.innerText = "Erro: A soma das NTN-Bs excede 100%!";
+    errorDiv.style.display = 'block';
+  } else {
+    errorDiv.style.display = 'none';
+  }
+}
+
+function init() {
+  const table = document.getElementById('macroBody');
+  table.innerHTML = "";
+  for(let t=1; t<=20; t++) {
+    let s = t <= 10 ? macroDados[t-1].s : 8.00;
+    let i = t <= 10 ? macroDados[t-1].i : 3.36;
+    let btn = t >= 7 ? `<button class="btn-replicate" onclick="replicar(${t})">⮟</button>` : '';
+    table.innerHTML += `<tr><td>${t}</td><td><input type="number" step="0.01" class="s-in" value="${s}"></td><td><input type="number" step="0.01" class="i-in" value="${i}"></td><td><input type="number" step="1000" class="a-in" value="0"></td><td>${btn}</td></tr>`;
+  }
+}
+
+function replicar(ano) {
+  const selics = document.getElementsByClassName('s-in'), ipcas = document.getElementsByClassName('i-in'), aportes = document.getElementsByClassName('a-in');
+  const valS = selics[ano-1].value, valI = ipcas[ano-1].value, valA = aportes[ano-1].value;
+  for(let i = ano; i < selics.length; i++) { selics[i].value = valS; ipcas[i].value = valI; aportes[i].value = valA; }
+}
+
+function calcCAGR(atual, inicialTotal, anos) {
+  if(atual <= 0 || inicialTotal <= 0 || anos <= 0) return 0;
+  return (Math.pow(atual / inicialTotal, 1 / anos) - 1);
+}
+
+function formatCell(valor, rentAnual, cagr, inicialTotal) {
+  if (valor <= 0.01 && valor !== 0) valor = 0;
+  if (valor === 0) return '<span style="color:#999">RESGATADO</span>';
+  let rentTotal = ((valor / inicialTotal) - 1) * 100;
+  return `R$ ${valor.toLocaleString('pt-BR', {maximumFractionDigits:0})}
+  <span class="rent-tag">${rentAnual > 0 ? '+' : ''}${(rentAnual*100).toFixed(2)}%</span>
+  <span class="cagr-tag">CAGR: ${(cagr*100).toFixed(2)}%</span>
+  <span class="total-tag">Total: ${rentTotal.toFixed(2)}%</span>`;
+}
+
+function executar() {
+  const p40 = (parseFloat(document.getElementById('p40').value) || 0);
+  const p50 = (parseFloat(document.getElementById('p50').value) || 0);
+  const pS = (parseFloat(document.getElementById('pS').value) || 0);
+  const somaTotal = p40 + p50 + pS;
+  // Validador com Alerta
+  if (Math.abs(somaTotal - 100) > 0.01) {
+    alert(`⚠️ ERRO NA CARTEIRA: A soma atual é ${somaTotal}%. Ajuste para 100% para simular.`);
+    return;
+  }
+
+  const aporteInicial = parseFloat(document.getElementById('aporte').value) || 0,
+        anoZero = parseInt(document.getElementById('anoZero').value) || 2026,
+        limitAnos = parseInt(document.getElementById('anosSimular').value) || 20,
+        efSelic = (parseFloat(document.getElementById('eficienciaSelic').value) || 100) / 100;
+
+  const txI40 = (parseFloat(document.getElementById('txIn40').value) || 0) / 100,
+        txA40 = (parseFloat(document.getElementById('txAlvo40').value) || 0) / 100,
+        anoG40 = parseInt(document.getElementById('anoG40').value) || 0;
+
+  const txI50 = (parseFloat(document.getElementById('txIn50').value) || 0) / 100,
+        txA50 = (parseFloat(document.getElementById('txAlvo50').value) || 0) / 100,
+        anoG50 = parseInt(document.getElementById('anoG50').value) || 0;
+
+  const selics = Array.from(document.getElementsByClassName('s-in')).map(e => (parseFloat(e.value) || 0)/100),
+        ipcas  = Array.from(document.getElementsByClassName('i-in')).map(e => (parseFloat(e.value) || 0)/100),
+        aportesAnuais = Array.from(document.getElementsByClassName('a-in')).map(e => (parseFloat(e.value) || 0));
+
+  let sS = aporteInicial * (pS/100), s40 = aporteInicial * (p40/100), s50 = aporteInicial * (p50/100), sBench = aporteInicial;
+  let v40 = false, v50 = false, final40 = 0, final50 = 0, t40 = limitAnos, t50 = limitAnos, liq40Val = 0, liq50Val = 0;
+  const inicial40 = s40, inicial50 = s50, inicialCaixaOriginal = sS;
+  let totalInvestidoAcumulado = aporteInicial, totalCaixaInvestidoAcumulado = inicialCaixaOriginal;
+  const labels = [], chartS = [], chart40 = [], chart50 = [];
+  const evo = document.getElementById('evoBody'); evo.innerHTML = "";
+
+  for(let t=1; t<=limitAnos; t++) {
+    let extra = aportesAnuais[t-1] || 0;
+    totalInvestidoAcumulado += extra; totalCaixaInvestidoAcumulado += extra;
+    sS += extra; sBench += extra;
+
+    let rS = (selics[t-1] || 0) * efSelic, prevS = sS, prev40 = s40, prev50 = s50;
+    sS *= (1 + rS); sBench *= (1 + rS);
+
+    let rentAnual40 = 0, rentAnual50 = 0;
+
+    if(!v40) {
+      let r40 = (1 + (ipcas[t-1] || 0)) * (1 + txI40) - 1;
+      if(((anoZero + t) >= 2040) || (anoG40 > 0 && t === anoG40)) {
+        if(t === anoG40) r40 += (txI40 - txA40) * Math.max(1, dur40Base - t);
+        s40 *= (1 + r40);
+        liq40Val = s40 - ((s40 - inicial40) > 0 ? (s40 - inicial40) * 0.15 : 0);
+        final40 = s40; t40 = t; sS += liq40Val; s40 = 0; v40 = true;
+      } else { s40 *= (1 + r40); rentAnual40 = r40; final40 = s40; }
+    }
+
+    if(!v50) {
+      let r50 = (1 + (ipcas[t-1] || 0)) * (1 + txI50) - 1;
+      if(((anoZero + t) >= 2050) || (anoG50 > 0 && t === anoG50)) {
+        if(t === anoG50) r50 += (txI50 - txA50) * Math.max(1, dur50Base - t);
+        s50 *= (1 + r50);
+        liq50Val = s50 - ((s50 - inicial50) > 0 ? (s50 - inicial50) * 0.15 : 0);
+        final50 = s50; t50 = t; sS += liq50Val; s50 = 0; v50 = true;
+      } else { s50 *= (1 + r50); rentAnual50 = r50; final50 = s50; }
+    }
+
+    labels.push(anoZero + t); chartS.push(sS); chart40.push(s40); chart50.push(s50);
+    let totalTatico = sS + s40 + s50;
+
+    evo.innerHTML += `<tr><td>${anoZero + t}</td><td>${formatCell(sS, rS, calcCAGR(sS, totalCaixaInvestidoAcumulado, t), totalCaixaInvestidoAcumulado)}</td><td>${formatCell(s40, rentAnual40, v40 ? 0 : calcCAGR(s40, inicial40, t), inicial40)}</td><td>${formatCell(s50, rentAnual50, v50 ? 0 : calcCAGR(s50, inicial50, t), inicial50)}</td><td style=\"background:#e8f0fe; font-weight:bold\">${formatCell(totalTatico, (totalTatico / (prevS + prev40 + prev50)) - 1, calcCAGR(totalTatico, totalInvestidoAcumulado, t), totalInvestidoAcumulado)}</td><td style=\"background:#f8f9fa\">${formatCell(sBench, rS, calcCAGR(sBench, totalInvestidoAcumulado, t), totalInvestidoAcumulado)}</td></tr>`;
+
+    if(t === limitAnos) {
+      // Removida bitributação: não aplicar 15% novamente sobre o total (títulos já foram tributados nas vendas)
+      let liqT = totalTatico  - ((totalTatico - totalInvestidoAcumulado) * 0.15);;
+      document.getElementById('brutoT').innerText = "R$ " + totalTatico.toLocaleString('pt-BR', {maximumFractionDigits:0});
+      document.getElementById('liqT').innerText = "Líquido: R$ " + liqT.toLocaleString('pt-BR', {maximumFractionDigits:0});
+      document.getElementById('cagrFinalT').innerText = "CAGR FINAL: " + (calcCAGR(totalTatico, totalInvestidoAcumulado, t)*100).toFixed(2) + "%";
+
+      document.getElementById('ini40').innerText = "Início: R$ " + inicial40.toLocaleString('pt-BR', {maximumFractionDigits:0});
+      document.getElementById('rent40Tot').innerText = (((final40 / inicial40) - 1) * 100).toFixed(2) + "%";
+      document.getElementById('liq40').innerText = "Venda (L): R$ " + liq40Val.toLocaleString('pt-BR', {maximumFractionDigits:0});
+      document.getElementById('cagr40').innerText = "CAGR: " + (calcCAGR(final40, inicial40, t40)*100).toFixed(2) + "%";
+      document.getElementById('anos40').innerText = "Tempo: " + t40 + " anos";
+
+      document.getElementById('ini50').innerText = "Início: R$ " + inicial50.toLocaleString('pt-BR', {maximumFractionDigits:0});
+      document.getElementById('rent50Tot').innerText = (((final50 / inicial50) - 1) * 100).toFixed(2) + "%";
+      document.getElementById('liq50').innerText = "Venda (L): R$ " + liq50Val.toLocaleString('pt-BR', {maximumFractionDigits:0});
+      document.getElementById('cagr50').innerText = "CAGR: " + (calcCAGR(final50, inicial50, t50)*100).toFixed(2) + "%";
+      document.getElementById('anos50').innerText = "Tempo: " + t50 + " anos";
+
+      document.getElementById('brutoS').innerText = "R$ " + sBench.toLocaleString('pt-BR', {maximumFractionDigits:0});
+      document.getElementById('cagrFinalS').innerText = "CAGR: " + (calcCAGR(sBench, totalInvestidoAcumulado, t)*100).toFixed(2) + "%";
+    }
+  }
+  renderChart(labels, chartS, chart40, chart50);
+  renderSensibilidade();
+}
+
+function renderChart(labels, s, n40, n50) {
+  const ctx = document.getElementById('stackedChart').getContext('2d');
+  if(myChart) myChart.destroy();
+  myChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: 'NTN-B 2050', data: n50, backgroundColor: 'rgba(33, 150, 243, 0.2)', fill: true, borderColor: '#2196F3', pointRadius: 0 },
+        { label: 'NTN-B 2040', data: n40, backgroundColor: 'rgba(76, 175, 80, 0.2)', fill: true, borderColor: '#4CAF50', pointRadius: 0 },
+        { label: 'Saldo Caixa (Selic)', data: s, backgroundColor: 'rgba(158, 158, 158, 0.2)', fill: true, borderColor: '#9E9E9E', pointRadius: 0 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: false }, y: { stacked: false } }, plugins: { tooltip: { mode: 'index', intersect: false } } }
+  });
+}
+
+// ===== Novo motor reutilizável para a Matriz de Sensibilidade =====
+function simularComVetores(selicsArr, ipcasArr) {
+  const limit = selicsArr.length;
+
+  const aporte = parseFloat(document.getElementById('aporte').value) || 0;
+  const efSelic = (parseFloat(document.getElementById('eficienciaSelic').value) || 100) / 100;
+  const anoZero = parseInt(document.getElementById('anoZero').value) || 2026;
+
+  const p40 = (parseFloat(document.getElementById('p40').value) || 0) / 100;
+  const p50 = (parseFloat(document.getElementById('p50').value) || 0) / 100;
+
+  const txI40 = (parseFloat(document.getElementById('txIn40').value) || 0) / 100;
+  const txA40 = (parseFloat(document.getElementById('txAlvo40').value) || 0) / 100;
+  const anoG40 = parseInt(document.getElementById('anoG40').value) || 0;
+
+  const txI50 = (parseFloat(document.getElementById('txIn50').value) || 0) / 100;
+  const txA50 = (parseFloat(document.getElementById('txAlvo50').value) || 0) / 100;
+  const anoG50 = parseInt(document.getElementById('anoG50').value) || 0;
+
+  const TAX = 0.15;
+  const dur40 = typeof dur40Base !== 'undefined' ? dur40Base : 11.5;
+  const dur50 = typeof dur50Base !== 'undefined' ? dur50Base : 15.0;
+
+  let sS  = aporte * (1 - p40 - p50);
+  let s40 = aporte * p40;
+  let s50 = aporte * p50;
+  let sB  = aporte;
+
+  let v40 = false, v50 = false;
+
+  for (let t = 1; t <= limit; t++) {
+    const rS = (selicsArr[t-1] || 0) * efSelic;
+    // Caixa e Benchmark
+    sS *= (1 + rS);
+    sB *= (1 + rS);
+
+    // NTN-B 2040
+    if (!v40) {
+      let r40 = (1 + (ipcasArr[t-1] || 0)) * (1 + txI40) - 1;
+      const anoAtual = anoZero + t;
+      if ((anoAtual >= 2040) || (anoG40 > 0 && t === anoG40)) {
+        if (t === anoG40) {
+          const durEff = Math.max(1, dur40 - t);
+          r40 += (txI40 - txA40) * durEff; // choque de duration no gatilho
+        }
+        s40 *= (1 + r40);
+        const principal40 = aporte * p40;
+        const ganho40 = Math.max(0, s40 - principal40);
+        sS += s40 - ganho40 * TAX; // líquido para caixa
+        s40 = 0;
+        v40 = true;
+      } else {
+        s40 *= (1 + r40);
+      }
+    }
+
+    // NTN-B 2050
+    if (!v50) {
+      let r50 = (1 + (ipcasArr[t-1] || 0)) * (1 + txI50) - 1;
+      const anoAtual = anoZero + t;
+      if ((anoAtual >= 2050) || (anoG50 > 0 && t === anoG50)) {
+        if (t === anoG50) {
+          const durEff = Math.max(1, dur50 - t);
+          r50 += (txI50 - txA50) * durEff; // choque de duration
+        }
+        s50 *= (1 + r50);
+        const principal50 = aporte * p50;
+        const ganho50 = Math.max(0, s50 - principal50);
+        sS += s50 - ganho50 * TAX; // líquido para caixa
+        s50 = 0;
+        v50 = true;
+      } else {
+        s50 *= (1 + r50);
+      }
+    }
+  }
+
+  return { totalT: sS + s40 + s50, totalB: sB };
+}
+
+function renderSensibilidade() {
+  const head = document.getElementById('sensHead'), body = document.getElementById('sensBody');
+  head.innerHTML = ""; body.innerHTML = "";
+  const selics = [6, 8, 10, 12, 14], ipcas = [2, 3, 4, 5, 6];
+  let hr = "<tr><th style='background:#f1f3f4; color:#333; font-size:12px;'>SELIC (Méd) \\ IPCA (Méd)</th>";
+  ipcas.forEach(i => hr += `<th style='font-size:12px;'>${i}%</th>`);
+  head.innerHTML = hr + "</tr>";
+  selics.forEach(sMed => {
+    let tr = `<tr><td style=\"background:#f8f9fa; font-weight:bold; font-size:12px;\">${sMed}%</td>`;
+    ipcas.forEach(iMed => {
+      const limit = parseInt(document.getElementById('anosSimular').value) || 20;
+      const sArr = Array(limit).fill(sMed/100);
+      const iArr = Array(limit).fill(iMed/100);
+      let resObj = simularComVetores(sArr, iArr);
+      let diff = ((resObj.totalT / resObj.totalB) - 1) * 100;
+      let color = diff > 0
+        ? `rgba(39, 174, 96, ${Math.min(0.1 + diff/40, 0.8)})`
+        : `rgba(211, 47, 47, ${Math.min(0.1 + Math.abs(diff)/40, 0.8)})`;
+      tr += `<td class=\"heatmap-td\" style=\"background:${color}\">
+        <span class=\"val-sens-tatico\">T: R$ ${resObj.totalT.toLocaleString('pt-BR', {maximumFractionDigits:0})}</span>
+        <span class=\"val-sens-bench\">B: R$ ${resObj.totalB.toLocaleString('pt-BR', {maximumFractionDigits:0})}</span>
+        <span class=\"val-sens-diff\">${diff > 0 ? '+' : ''}${diff.toFixed(1)}%</span>
+      </td>`;
+    });
+    body.innerHTML += tr + "</tr>";
+  });
+}
+
+init();
+</script>
+</body>
+</html>
